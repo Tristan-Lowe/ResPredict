@@ -5,10 +5,16 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # Colab reads the key from Secrets instead
+
 # ==========================================
 # CONFIGURATION
 # ==========================================
-# LOCAL: Store your key in a .env file and use load_dotenv()
+# LOCAL: Store your key in a .env file
 # COLAB: Use Colab Secrets (key icon in sidebar), then:
 #   from google.colab import userdata
 #   YELP_API_KEY = userdata.get('YELP_API_KEY')
@@ -18,7 +24,7 @@ def load_api_key() -> str:
     Loads Yelp API key from environment.
     Supports both local .env files and Google Colab Secrets.
     """
-    # Try local environment first (works after load_dotenv() or if var is already set)
+    # Try local environment first (.env or an exported variable)
     key = os.getenv("YELP_API_KEY")
     if key:
         return key
@@ -35,7 +41,6 @@ def load_api_key() -> str:
     raise EnvironmentError(
         "\n[!] YELP_API_KEY not found.\n"
         "    LOCAL:  Create a .env file with: YELP_API_KEY=your_key_here\n"
-        "            Then add 'from dotenv import load_dotenv; load_dotenv()' at the top.\n"
         "    COLAB:  Add your key via the Secrets panel (left sidebar) as YELP_API_KEY.\n"
         "    Regenerate key at: https://www.yelp.com/developers/v3/manage_app"
     )
@@ -152,12 +157,17 @@ def get_restaurant_data(zip_code: str, cuisine: str = "american", price: str = N
     if price:
         params["price"] = price
 
-    response = requests.get(SEARCH_URL, headers=HEADERS, params=params)
+    try:
+        response = requests.get(SEARCH_URL, headers=HEADERS, params=params, timeout=15)
+        body = response.json()
+    except requests.RequestException as e:
+        print(f"  [!] Request failed for zip {zip_code}: {type(e).__name__}")
+        return []
 
     if response.status_code == 200:
-        return response.json().get("businesses", [])
+        return body.get("businesses", [])
     else:
-        err = response.json().get("error", {}).get("description", "Unknown error")
+        err = body.get("error", {}).get("description", "Unknown error")
         print(f"  [!] Error {response.status_code} for zip {zip_code}: {err}")
         return []
 
@@ -182,7 +192,8 @@ def process_to_dataframe(raw_list: list) -> pd.DataFrame:
     )
 
     cols = ["id", "name", "rating", "review_count", "price", "zip_code", "city", "categories"]
-    df   = df[cols].dropna(subset=["zip_code"])
+    # Yelp leaves out price when no venue in the results has one
+    df   = df.reindex(columns=cols).dropna(subset=["zip_code"])
 
     before = len(df)
     df     = df.drop_duplicates(subset=["id"]).reset_index(drop=True)
@@ -207,9 +218,10 @@ def recommend_dining(df: pd.DataFrame, party_size: int = 1, cuisine: str = None)
 
     subset = df.copy()
     if cuisine:
-        subset = subset[subset["categories"].str.contains(cuisine, case=False, na=False)]
-        if subset.empty:
-            return f"No venues matched cuisine '{cuisine}'. Try broadening your search."
+        matches = subset[subset["categories"].str.contains(cuisine, case=False, na=False)]
+        # Yelp may tag a sushi place only as "Japanese", so keep its results if none match by name
+        if not matches.empty:
+            subset = matches
 
     if party_size >= 6:
         print(f"  [i] Large group ({party_size}+): prioritizing high-capacity venues.")

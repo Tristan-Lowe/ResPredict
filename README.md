@@ -1,82 +1,60 @@
-ResPredict: Urban Dining Availability
-A Python-based tool that aggregates real-time restaurant data across zip codes, analyzes reservation demand patterns, and recommends optimal dining times based on party size and cuisine preference.
+# ResPredict: Urban Dining Availability
 
-Features
+A Python command-line tool that pulls restaurant data from the Yelp Fusion API across zip codes, ranks venues for your party size, and suggests when to book.
 
-Restaurant Search — Queries the Yelp Fusion API across multiple zip codes, filtering by cuisine type and price range
-Data Pipeline — Ingests and cleans 100+ venue records using Pandas, with automatic deduplication across zip codes
-Peak Demand Analysis — Identifies high-demand time slots by cuisine type and visualizes occupancy trends with Matplotlib
-Recommendation Logic — Suggests top venues and optimal booking times tailored to party size (with special handling for large groups of 6+)
-Interactive CLI — Prompts the user for zip codes, cuisine, party size, price range, and dining window at runtime
+**Web version:** [respredict-web.vercel.app](https://respredict-web.vercel.app) ([source](https://github.com/Tristan-Lowe/respredict-web)). It runs on fictional sample venues when no Yelp key is set.
 
+> Demand by time slot is simulated. A production version would need a live reservations API such as OpenTable or Resy.
 
-Tech Stack
+## Features
 
-Python — Core language
-Requests — Yelp Fusion API calls
-Pandas — Data cleaning and structured storage
-Matplotlib — Trend visualization
-python-dotenv — Secure API key management (local)
-Google Colab Secrets — Secure API key management (Colab)
+- **Search:** queries Yelp for each zip code, filtered by cuisine and price
+- **Cleaning:** loads the results into pandas and removes venues that appear under more than one zip code
+- **Recommendations:** ranks by review count for groups of 6 or more (a stand-in for capacity) and by rating for smaller groups
+- **Booking time:** suggests the least busy slot for the cuisine and dining window
+- **Charts:** venues per zip code and demand by hour, saved as PNGs
 
+## Setup
 
-Setup
-Local
+```bash
+git clone https://github.com/Tristan-Lowe/ResPredict.git
+cd ResPredict
+pip install -r requirements.txt
+```
 
-Clone the repo:
+Create a `.env` file with your [Yelp API key](https://www.yelp.com/developers/v3/manage_app):
 
-bash   git clone https://github.com/Tristan-Lowe/ResPredict.git
-   cd ResPredict
+```
+YELP_API_KEY=your_yelp_api_key_here
+```
 
-Install dependencies:
+Then run it:
 
-bash   pip install requests pandas matplotlib python-dotenv
+```bash
+python respredict.py
+```
 
-Create a .env file in the project root:
+In Google Colab, add `YELP_API_KEY` under Secrets with notebook access on, then paste `respredict.py` into a cell.
 
-   YELP_API_KEY=your_yelp_api_key_here
-Add from dotenv import load_dotenv; load_dotenv() at the top of the script.
+## Example input
 
-Run:
-
-bash   python respredict.py
-Google Colab
-
-Add your Yelp API key to Colab Secrets (🔑 icon in left sidebar) as YELP_API_KEY with Notebook access enabled.
-Open the notebook and run all cells.
-
-
-Get a free Yelp API key at: https://www.yelp.com/developers/v3/manage_app
-
-
-Usage
-When you run the script, you will be prompted to enter:
+```
 Enter zip code(s) to search (comma-separated, e.g. 95112, 95113): 95112, 95113
 Enter cuisine type (or press Enter for 'american'): sushi
 Enter party size (e.g. 2, 6, 10): 8
-Price filter — 1=$  2=$$  3=$$$  4=$$$$  (press Enter to skip): 2
-Preferred dining window — 1=Lunch  2=Dinner  (press Enter for all): 2
-The tool will then output:
+Price filter: 2
+Preferred dining window: 2
+```
 
-Top 5 venue recommendations ranked by capacity (large groups) or rating (small groups)
-The optimal time slot to book based on historical demand patterns
-Two charts: venue scarcity by zip code, and peak demand hours by cuisine
+It prints the top 5 venues and a suggested time, then saves `scarcity_by_zip.png` and `peak_demand_sushi.png`.
 
+## Tests
 
-Output Examples
-OutputDescriptionscarcity_by_zip.pngBar chart of available venues per zip codepeak_demand_sushi.pngLine chart of hourly reservation demand for selected cuisine
+```bash
+pip install pytest
+python -m pytest
+```
 
-Project Structure
-ResPredict/
-├── respredict.py       # Main script
-├── .gitignore          # Excludes .env, cache, and chart outputs
-└── README.md           # This file
+## Author
 
-Notes
-
-Peak demand data is simulated to represent real-world reservation scarcity patterns. In a production version this would connect to a live reservations API such as OpenTable or Resy.
-The recommendation logic is heuristic-based: large groups are routed to high-volume venues (by review count as a capacity proxy), while smaller groups are ranked by rating.
-
-
-Author
-Tristan Lowe — github.com/Tristan-Lowe
+Tristan Lowe, [github.com/Tristan-Lowe](https://github.com/Tristan-Lowe)
